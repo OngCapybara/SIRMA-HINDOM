@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Bot,
   Headphones,
@@ -7,8 +6,6 @@ import {
   X,
   Send,
   Paperclip,
-  ChevronRight,
-  Loader2,
   MessageSquare,
 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -20,18 +17,20 @@ import {
   subscribeLiveChat,
   sendLiveChatMessage,
 } from '../services/chatService';
-
-const QUICK_QUESTIONS = [
-  'Cek ketersediaan kamar',
-  'Rekomendasi kamar terbaik',
-  'Informasi harga sewa',
-  'Pertanyaan lainnya',
-];
+import AiChatTab from './chat/AiChatTab';
+import LiveChatTab from './chat/LiveChatTab';
 
 export default function ChatWidget({ isOpen, onToggle }) {
   const [activeTab, setActiveTab] = useState('ai'); // 'ai' | 'live'
   const [liveRooms, setLiveRooms] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
+
+  const [sessionTime] = useState(() =>
+    new Date().toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  );
 
   // State AI Assistant
   const [aiMessages, setAiMessages] = useState([
@@ -50,6 +49,12 @@ export default function ChatWidget({ isOpen, onToggle }) {
   const [sendingLive, setSendingLive] = useState(false);
 
   const messagesEndRef = useRef(null);
+  const msgCounterRef = useRef(0);
+
+  const generateMsgId = (prefix) => {
+    msgCounterRef.current += 1;
+    return `${prefix}-${msgCounterRef.current}`;
+  };
 
   // Dengarkan data kamar real-time agar AI selalu tahu stok terbaru
   useEffect(() => {
@@ -73,6 +78,7 @@ export default function ChatWidget({ isOpen, onToggle }) {
         });
       } else {
         setCurrentUser(null);
+        setLiveMessages([]);
       }
     });
     return () => unsubAuth();
@@ -80,10 +86,8 @@ export default function ChatWidget({ isOpen, onToggle }) {
 
   // Subscribe pesan Live Chat jika user sudah login
   useEffect(() => {
-    if (!currentUser?.uid) {
-      setLiveMessages([]);
-      return;
-    }
+    if (!currentUser?.uid) return;
+
     const unsubChat = subscribeLiveChat(currentUser.uid, (msgs) => {
       setLiveMessages(msgs);
     });
@@ -100,7 +104,7 @@ export default function ChatWidget({ isOpen, onToggle }) {
     if (!textToSend || aiTyping) return;
 
     const userMsg = {
-      id: Date.now().toString(),
+      id: generateMsgId('user'),
       sender: 'user',
       text: textToSend,
     };
@@ -115,7 +119,7 @@ export default function ChatWidget({ isOpen, onToggle }) {
       setAiMessages((prev) => [
         ...prev,
         {
-          id: `${Date.now()}-bot`,
+          id: generateMsgId('bot'),
           sender: 'bot',
           text: reply,
         },
@@ -124,7 +128,7 @@ export default function ChatWidget({ isOpen, onToggle }) {
       setAiMessages((prev) => [
         ...prev,
         {
-          id: `${Date.now()}-err`,
+          id: generateMsgId('err'),
           sender: 'bot',
           text: 'Maaf, koneksi ke server AI sedang sibuk. Silakan coba lagi atau gunakan tab Live Chat.',
         },
@@ -153,11 +157,6 @@ export default function ChatWidget({ isOpen, onToggle }) {
       setSendingLive(false);
     }
   };
-
-  const todayTime = new Date().toLocaleTimeString('id-ID', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 
   return (
     <>
@@ -230,118 +229,21 @@ export default function ChatWidget({ isOpen, onToggle }) {
           {/* BODY AREA */}
           <div className="h-[340px] bg-slate-50/70 p-4 overflow-y-auto flex flex-col gap-3">
             <div className="self-center px-3 py-1 rounded-full bg-slate-200/70 text-[10px] font-medium text-slate-500">
-              Hari ini, {todayTime} WIB
+              Hari ini, {sessionTime} WIB
             </div>
 
             {activeTab === 'ai' ? (
-              <>
-                {aiMessages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={`flex items-start gap-2.5 ${
-                      msg.sender === 'user' ? 'justify-end' : 'justify-start'
-                    }`}
-                  >
-                    {msg.sender === 'bot' && (
-                      <div className="w-7 h-7 rounded-full bg-primary-light text-primary flex items-center justify-center shrink-0 mt-0.5">
-                        <Bot className="w-4 h-4" />
-                      </div>
-                    )}
-
-                    <div
-                      className={`max-w-[80%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-line shadow-2xs ${
-                        msg.sender === 'user'
-                          ? 'bg-primary text-white rounded-br-xs'
-                          : 'bg-white text-slate-700 border border-slate-100 rounded-bl-xs'
-                      }`}
-                    >
-                      {msg.text}
-                    </div>
-                  </div>
-                ))}
-
-                {aiMessages.length === 1 && !aiTyping && (
-                  <div className="mt-1 space-y-1.5 pl-9">
-                    <p className="text-[11px] text-slate-400 font-medium mb-1">
-                      Pilihan pertanyaan cepat:
-                    </p>
-                    {QUICK_QUESTIONS.map((q) => (
-                      <button
-                        key={q}
-                        type="button"
-                        onClick={() => handleSendAI(q)}
-                        className="w-full flex items-center justify-between px-3.5 py-2 bg-white hover:bg-blue-50/70 border border-slate-200/90 hover:border-primary/40 rounded-xl text-xs font-medium text-slate-700 transition-colors text-left cursor-pointer"
-                      >
-                        <span>{q}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {aiTyping && (
-                  <div className="flex items-center gap-2 text-xs text-slate-400 pl-9">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
-                    <span>HINDOM AI sedang mengetik...</span>
-                  </div>
-                )}
-              </>
-            ) : !currentUser ? (
-              <div className="my-auto text-center px-4">
-                <div className="w-11 h-11 rounded-full bg-primary-light text-primary flex items-center justify-center mx-auto mb-3">
-                  <Headphones className="w-5 h-5" />
-                </div>
-                <h4 className="text-xs font-bold text-slate-900">
-                  Masuk untuk Live Chat dengan Pengelola
-                </h4>
-                <p className="text-[11px] text-slate-500 mt-1 mb-4">
-                  Silakan login terlebih dahulu agar riwayat pesan Anda dengan Ibu Tuti tersimpan.
-                </p>
-                <Link
-                  to="/login"
-                  onClick={onToggle}
-                  className="inline-block px-4 py-2 bg-primary text-white text-xs font-semibold rounded-xl"
-                >
-                  Masuk Sekarang
-                </Link>
-              </div>
+              <AiChatTab
+                messages={aiMessages}
+                isTyping={aiTyping}
+                onSendQuickQuestion={handleSendAI}
+              />
             ) : (
-              <>
-                <div className="bg-blue-50/80 border border-blue-100 rounded-xl p-3 text-[11px] text-slate-600">
-                  Terhubung langsung dengan <strong>Pengelola HINDOM (Ibu Tuti)</strong>. Pesan Anda akan dibalas secepatnya.
-                </div>
-
-                {liveMessages.length === 0 ? (
-                  <p className="text-center text-[11px] text-slate-400 my-auto">
-                    Belum ada pesan. Kirim pesan pertama Anda ke pengelola.
-                  </p>
-                ) : (
-                  liveMessages.map((msg) => {
-                    const isMe = msg.senderRole !== 'admin';
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col ${
-                          isMe ? 'items-end' : 'items-start'
-                        }`}
-                      >
-                        <span className="text-[10px] text-slate-400 mb-0.5 px-1">
-                          {isMe ? 'Anda' : 'Admin HINDOM'}
-                        </span>
-                        <div
-                          className={`max-w-[80%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed shadow-2xs ${
-                            isMe
-                              ? 'bg-primary text-white rounded-br-xs'
-                              : 'bg-white text-slate-700 border border-slate-100 rounded-bl-xs'
-                          }`}
-                        >
-                          {msg.text}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </>
+              <LiveChatTab
+                currentUser={currentUser}
+                messages={liveMessages}
+                onCloseWidget={onToggle}
+              />
             )}
 
             <div ref={messagesEndRef} />
@@ -404,21 +306,47 @@ export default function ChatWidget({ isOpen, onToggle }) {
             )}
 
             <p className="text-center text-[10px] text-slate-400 mt-2">
-              ⚡ Powered by <span className="font-semibold text-slate-500">Gemini AI / HINDOM Assistant</span>
+              ⚡ Powered by{' '}
+              <span className="font-semibold text-slate-500">
+                Gemini AI / HINDOM Assistant
+              </span>
             </p>
           </div>
         </div>
       )}
 
       {/* TOMBOL FLOATING POJOK KANAN BAWAH */}
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-label="Buka Widget Komunikasi HINDOM"
-        className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-2xl bg-primary hover:bg-primary-hover text-white shadow-lg shadow-blue-600/30 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer"
-      >
-        {isOpen ? <X className="w-6 h-6" /> : <MessageSquare className="w-6 h-6" />}
-      </button>
+      <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 group">
+        {!isOpen && (
+          <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/90 text-white text-xs font-medium shadow-lg opacity-0 translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200 pointer-events-none">
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            <span>Tanya AI / Pengelola</span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label="Buka Widget Komunikasi HINDOM"
+          className={`relative w-14 h-14 rounded-2xl bg-gradient-to-tr from-primary to-blue-500 hover:from-primary-hover hover:to-blue-600 text-white shadow-xl shadow-blue-600/35 flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer ${
+            !isOpen ? 'animate-float' : ''
+          }`}
+        >
+          {/* Titik Hijau Online */}
+          {!isOpen && (
+            <span className="absolute -top-1 -right-1 flex h-4 w-4">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 ring-2 ring-white" />
+            </span>
+          )}
+
+          {isOpen ? (
+            <X className="w-6 h-6 transition-transform duration-200 rotate-90" />
+          ) : (
+            <MessageSquare className="w-6 h-6" />
+          )}
+        </button>
+      </div>
     </>
   );
 }
