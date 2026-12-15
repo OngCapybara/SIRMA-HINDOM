@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
-import { Bell, LogOut, ChevronDown } from 'lucide-react';
+import {
+  Bell,
+  LogOut,
+  ChevronDown,
+  LayoutDashboard,
+  Receipt,
+} from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
@@ -110,13 +116,25 @@ export default function Navbar() {
                       Panel Admin
                     </Link>
                   )}
+
+                  <Link
+                    to="/dashboard"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    <LayoutDashboard className="w-4 h-4 text-primary" />
+                    <span>Dashboard Saya</span>
+                  </Link>
+
                   <Link
                     to="/status-sewa"
                     onClick={() => setMenuOpen(false)}
-                    className="block px-4 py-2 text-xs text-slate-700 hover:bg-slate-50"
+                    className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                   >
-                    Status Sewa Saya
+                    <Receipt className="w-4 h-4 text-slate-500" />
+                    <span>Status Sewa Saya</span>
                   </Link>
+                  
                   <button
                     type="button"
                     onClick={handleLogout}

@@ -1,6 +1,7 @@
 import {
   collection,
   addDoc,
+  deleteDoc,
   onSnapshot,
   query,
   where,
@@ -41,18 +42,20 @@ export const createRentBooking = async ({
   return docRef.id;
 };
 
-// Subscribe riwayat sewa milik penyewa tertentu
+// Subscribe riwayat sewa milik penyewa tertentu (tanpa Composite Index)
 export const subscribeUserRents = (userId, callback) => {
-  const q = query(
-    rentsCollection,
-    where("userId", "==", userId),
-    orderBy("created_at", "desc")
-  );
+  const q = query(rentsCollection, where("userId", "==", userId));
   return onSnapshot(q, (snapshot) => {
-    const items = snapshot.docs.map((d) => ({
-      id: d.id,
-      ...d.data(),
-    }));
+    const items = snapshot.docs
+      .map((d) => ({
+        id: d.id,
+        ...d.data(),
+      }))
+      .sort((a, b) => {
+        const timeA = a.created_at?.toMillis?.() || 0;
+        const timeB = b.created_at?.toMillis?.() || 0;
+        return timeB - timeA;
+      });
     callback(items);
   });
 };
@@ -79,19 +82,27 @@ export const updateRentStatus = async (rentId, status, extraData = {}) => {
   });
 };
 
-// Subscribe riwayat pembayaran/transaksi milik penyewa tertentu
+// Batalkan pengajuan booking yang belum dibayar atau ditolak
+export const cancelRentBooking = async (rentId) => {
+  const rentRef = doc(db, "rents", rentId);
+  await deleteDoc(rentRef);
+};
+
+// Subscribe riwayat pembayaran/transaksi milik penyewa tertentu (tanpa Composite Index)
 export const subscribeUserPayments = (userId, callback) => {
   const paymentsCollection = collection(db, "payments");
-  const q = query(
-    paymentsCollection,
-    where("userId", "==", userId),
-    orderBy("created_at", "desc")
-  );
+  const q = query(paymentsCollection, where("userId", "==", userId));
   return onSnapshot(q, (snapshot) => {
-    const items = snapshot.docs.map((d) => ({
-      id: d.id,
-      ...d.data(),
-    }));
+    const items = snapshot.docs
+      .map((d) => ({
+        id: d.id,
+        ...d.data(),
+      }))
+      .sort((a, b) => {
+        const timeA = a.created_at?.toMillis?.() || 0;
+        const timeB = b.created_at?.toMillis?.() || 0;
+        return timeB - timeA;
+      });
     callback(items);
   });
 };

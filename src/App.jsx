@@ -11,6 +11,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import KatalogPage from './pages/KatalogPage';
 import AdminDashboard from './pages/AdminDashboard';
+import TenantDashboardPage from './pages/TenantDashboardPage';
 import StatusSewaPage from './pages/StatusSewaPage';
 
 
@@ -21,7 +22,7 @@ function MainLayout() {
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar />
       <main className="flex-1 flex flex-col">
-        <Outlet />
+        <Outlet context={{ openChat: () => setIsChatOpen(true) }} />
       </main>
       <Footer />
       <ChatWidget
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/katalog" element={<KatalogPage />} />
           <Route path="/status-sewa" element={<StatusSewaPage />} />
+          <Route path="/dashboard" element={<TenantDashboardPage />} />
         </Route>
 
         <Route path="/login" element={<LoginPage />} />
