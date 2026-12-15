@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   Search,
   SlidersHorizontal,
@@ -14,13 +14,13 @@ import {
   DoorOpen,
 } from 'lucide-react';
 import { subscribeRooms } from '../services/roomService';
+import BookingModal from '../components/BookingModal';
 
 const formatRupiah = (angka) => {
   return new Intl.NumberFormat('id-ID').format(angka || 0);
 };
 
 export default function KatalogPage() {
-  const navigate = useNavigate();
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -29,6 +29,7 @@ export default function KatalogPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [priceFilter, setPriceFilter] = useState('all'); // 'all' | 'under-1m' | '1m-1.5m' | 'above-1.5m'
   const [facilityFilter, setFacilityFilter] = useState('all'); // 'all' | 'AC' | 'WiFi' | 'Kamar Mandi'
+  const [selectedBookingRoom, setSelectedBookingRoom] = useState(null);
 
   useEffect(() => {
     const unsubscribe = subscribeRooms((data) => {
@@ -45,10 +46,8 @@ export default function KatalogPage() {
 
   const filteredRooms = useMemo(() => {
     return rooms.filter((room) => {
-      // Filter status tab
       if (statusFilter !== 'all' && room.status !== statusFilter) return false;
 
-      // Filter search nomor kamar
       if (
         searchQuery.trim() &&
         !room.room_number?.toLowerCase().includes(searchQuery.trim().toLowerCase())
@@ -56,13 +55,11 @@ export default function KatalogPage() {
         return false;
       }
 
-      // Filter rentang harga bulanan
       const monthly = room.price?.monthly || 0;
       if (priceFilter === 'under-1m' && monthly >= 1000000) return false;
       if (priceFilter === '1m-1.5m' && (monthly < 1000000 || monthly > 1500000)) return false;
       if (priceFilter === 'above-1.5m' && monthly <= 1500000) return false;
 
-      // Filter fasilitas
       if (
         facilityFilter !== 'all' &&
         !(room.facilities || []).some(
@@ -274,7 +271,7 @@ export default function KatalogPage() {
                       {isAvailable ? (
                         <button
                           type="button"
-                          onClick={() => navigate(`/booking/${room.id}`)}
+                          onClick={() => setSelectedBookingRoom(room)}
                           className="w-full bg-primary hover:bg-primary-hover text-white text-xs font-semibold py-2.5 px-4 rounded-xl shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <span>Booking Kamar</span>
@@ -322,6 +319,12 @@ export default function KatalogPage() {
           </Link>
         </div>
       </div>
+
+      {/* Modal Booking Kamar */}
+      <BookingModal
+        room={selectedBookingRoom}
+        onClose={() => setSelectedBookingRoom(null)}
+      />
     </div>
   );
 }
