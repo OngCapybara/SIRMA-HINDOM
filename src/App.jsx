@@ -8,6 +8,7 @@ import LandingPage from './pages/LandingPage';
 
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import KatalogPage from './pages/KatalogPage';
 
 import AdminDashboard from './pages/AdminDashboard';
 
@@ -35,6 +36,7 @@ export default function App() {
       <Routes>
         <Route element={<MainLayout onOpenChat={handleOpenChat} />}>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/katalog" element={<KatalogPage />} />
         </Route>
 
         <Route path="/login" element={<LoginPage />} />
