@@ -11,6 +11,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import KatalogPage from './pages/KatalogPage';
 import AdminDashboard from './pages/AdminDashboard';
+import StatusSewaPage from './pages/StatusSewaPage';
 
 
 function MainLayout() {
@@ -38,6 +39,7 @@ export default function App() {
         <Route element={<MainLayout />}>
           <Route path="/" element={<LandingPage />} />
           <Route path="/katalog" element={<KatalogPage />} />
+          <Route path="/status-sewa" element={<StatusSewaPage />} />
         </Route>
 
         <Route path="/login" element={<LoginPage />} />

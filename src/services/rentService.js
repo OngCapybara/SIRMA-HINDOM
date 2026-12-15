@@ -78,3 +78,49 @@ export const updateRentStatus = async (rentId, status, extraData = {}) => {
     updated_at: serverTimestamp(),
   });
 };
+
+// Subscribe riwayat pembayaran/transaksi milik penyewa tertentu
+export const subscribeUserPayments = (userId, callback) => {
+  const paymentsCollection = collection(db, "payments");
+  const q = query(
+    paymentsCollection,
+    where("userId", "==", userId),
+    orderBy("created_at", "desc")
+  );
+  return onSnapshot(q, (snapshot) => {
+    const items = snapshot.docs.map((d) => ({
+      id: d.id,
+      ...d.data(),
+    }));
+    callback(items);
+  });
+};
+
+// Kirim bukti transfer ke koleksi 'payments' & update status sewa di 'rents'
+export const submitPaymentProof = async ({
+  rent,
+  userId,
+  userName,
+  proofBase64,
+}) => {
+  const paymentsCollection = collection(db, "payments");
+
+  await addDoc(paymentsCollection, {
+    rentId: rent.id,
+    userId,
+    userName: userName || "Penyewa",
+    roomId: rent.roomId,
+    room_number: rent.room_number,
+    durationType: rent.durationType,
+    amount: Number(rent.totalPrice) || 0,
+    proof_image: proofBase64,
+    status: "pending", // 'pending' | 'verified' | 'rejected'
+    created_at: serverTimestamp(),
+  });
+
+  const rentRef = doc(db, "rents", rent.id);
+  await updateDoc(rentRef, {
+    status: "waiting_verification",
+    updated_at: serverTimestamp(),
+  });
+};
