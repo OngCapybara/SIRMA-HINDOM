@@ -233,3 +233,104 @@ export const verifyPaymentTransaction = async ({
 
   await batch.commit();
 };
+
+// Parse tanggal format Indonesia ("18 Des 2026") atau fallback ke hari ini
+const parseIndoDateOrNow = (dateStr) => {
+  if (!dateStr) return new Date();
+  const months = {
+    jan: 0, februari: 1, feb: 1, mar: 2, apr: 3, mei: 4,
+    jun: 5, jul: 6, agu: 7, agt: 7, sep: 8, okt: 9, nov: 10, des: 11,
+  };
+  const parts = dateStr.trim().split(/\s+/);
+  if (parts.length === 3) {
+    const day = parseInt(parts[0], 10);
+    const monthIdx = months[parts[1].toLowerCase().slice(0, 3)];
+    const year = parseInt(parts[2], 10);
+    if (!isNaN(day) && monthIdx !== undefined && !isNaN(year)) {
+      return new Date(year, monthIdx, day);
+    }
+  }
+  return new Date();
+};
+
+const formatIndoDate = (d) =>
+  d.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+// Perpanjang masa aktif kontrak sewa oleh Admin & catat ke riwayat payments
+export const extendRentContract = async ({
+  rent,
+  extensionDurationType, // 'daily' | 'monthly' | 'yearly'
+  extensionPrice,
+}) => {
+  const batch = writeBatch(db);
+  const rentRef = doc(db, "rents", rent.id);
+
+  // Mulai hitung dari due_date lama jika masih berlaku, atau dari hari ini jika sudah lewat
+  const now = new Date();
+  const currentDue = parseIndoDateOrNow(rent.due_date);
+  const baseDate = currentDue > now ? currentDue : now;
+  const newDue = new Date(baseDate);
+
+  if (extensionDurationType === "daily") {
+    newDue.setDate(newDue.getDate() + 1);
+  } else if (extensionDurationType === "yearly") {
+    newDue.setFullYear(newDue.getFullYear() + 1);
+  } else {
+    newDue.setMonth(newDue.getMonth() + 1);
+  }
+
+  const newDueFormatted = formatIndoDate(newDue);
+
+  batch.update(rentRef, {
+    status: "active",
+    durationType: extensionDurationType,
+    due_date: newDueFormatted,
+    totalPrice: (Number(rent.totalPrice) || 0) + (Number(extensionPrice) || 0),
+    updated_at: serverTimestamp(),
+  });
+
+  // Catat otomatis ke koleksi payments sebagai pembayaran terverifikasi
+  const newPaymentRef = doc(collection(db, "payments"));
+  batch.set(newPaymentRef, {
+    rentId: rent.id,
+    userId: rent.userId || "",
+    userName: rent.userName || "Penyewa",
+    roomId: rent.roomId || "",
+    room_number: rent.room_number || "",
+    durationType: extensionDurationType,
+    amount: Number(extensionPrice) || 0,
+    note: "Perpanjangan kontrak via Panel Admin",
+    status: "verified",
+    created_at: serverTimestamp(),
+    verified_at: serverTimestamp(),
+  });
+
+  await batch.commit();
+  return newDueFormatted;
+};
+
+// Akhiri kontrak sewa (checkout) & kembalikan status kamar menjadi 'tersedia'
+export const completeRentContract = async (rent) => {
+  const batch = writeBatch(db);
+  const rentRef = doc(db, "rents", rent.id);
+
+  batch.update(rentRef, {
+    status: "completed",
+    completed_at: serverTimestamp(),
+    updated_at: serverTimestamp(),
+  });
+
+  if (rent.roomId) {
+    const roomRef = doc(db, "rooms", rent.roomId);
+    batch.update(roomRef, {
+      status: "tersedia",
+      updated_at: serverTimestamp(),
+    });
+  }
+
+  await batch.commit();
+};
