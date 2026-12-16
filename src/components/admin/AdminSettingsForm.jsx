@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   User,
   Building2,
-  CreditCard,
   Save,
   Loader2,
   CheckCircle2,
@@ -14,6 +13,7 @@ import {
   updateAdminProfile,
   sendAdminPasswordReset,
 } from '../../services/settingsService';
+import PaymentMethodsManager from './PaymentMethodsManager';
 
 export default function AdminSettingsForm({ adminProfile, initialSettings }) {
   const [name, setName] = useState(adminProfile?.name || '');
@@ -32,14 +32,16 @@ export default function AdminSettingsForm({ adminProfile, initialSettings }) {
     initialSettings?.surveyHours || '08.00 – 17.00 WIB'
   );
 
-  const [bankName, setBankName] = useState(
-    initialSettings?.bankName || 'Bank Mandiri'
-  );
-  const [accountNumber, setAccountNumber] = useState(
-    initialSettings?.accountNumber || '114-00-1234567-8'
-  );
-  const [accountHolder, setAccountHolder] = useState(
-    initialSettings?.accountHolder || 'Ibu Tuti'
+  const [paymentMethods, setPaymentMethods] = useState(
+    initialSettings?.paymentMethods || [
+      {
+        id: 'pm-1',
+        type: 'bank',
+        provider: 'Bank BRI',
+        accountNumber: '114-00-1234567-8',
+        accountHolder: 'Ibu Tuti',
+      },
+    ]
   );
 
   const [saving, setSaving] = useState(false);
@@ -52,6 +54,7 @@ export default function AdminSettingsForm({ adminProfile, initialSettings }) {
     setSavedNotice(false);
 
     try {
+      const primaryMethod = paymentMethods[0] || {};
       await Promise.all([
         updateAdminProfile(adminProfile?.uid, {
           name: name.trim(),
@@ -62,9 +65,11 @@ export default function AdminSettingsForm({ adminProfile, initialSettings }) {
           propertyAddress: propertyAddress.trim(),
           whatsappNumber: phone.trim(),
           surveyHours: surveyHours.trim(),
-          bankName: bankName.trim(),
-          accountNumber: accountNumber.trim(),
-          accountHolder: accountHolder.trim(),
+          paymentMethods,
+          // Tetap isi field utama demi kompatibilitas mundur
+          bankName: primaryMethod.provider || '',
+          accountNumber: primaryMethod.accountNumber || '',
+          accountHolder: primaryMethod.accountHolder || '',
         }),
       ]);
 
@@ -90,7 +95,6 @@ export default function AdminSettingsForm({ adminProfile, initialSettings }) {
     <form onSubmit={handleSaveAll} className="space-y-6 text-xs">
       {/* Baris 1: Profil Pengelola & Keamanan Akun */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Profil Pengelola */}
         <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
             <div className="w-9 h-9 rounded-xl bg-blue-50 text-primary flex items-center justify-center">
@@ -145,7 +149,6 @@ export default function AdminSettingsForm({ adminProfile, initialSettings }) {
           </div>
         </div>
 
-        {/* Keamanan Akun */}
         <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs flex flex-col justify-between space-y-4">
           <div className="space-y-3">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
@@ -185,9 +188,8 @@ export default function AdminSettingsForm({ adminProfile, initialSettings }) {
         </div>
       </div>
 
-      {/* Baris 2: Informasi Properti & Rekening Pembayaran */}
+      {/* Baris 2: Informasi Properti & Daftar Rekening/E-Wallet */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Identitas Properti */}
         <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
             <div className="w-9 h-9 rounded-xl bg-blue-50 text-primary flex items-center justify-center">
@@ -242,64 +244,10 @@ export default function AdminSettingsForm({ adminProfile, initialSettings }) {
           </div>
         </div>
 
-        {/* Rekening Tujuan Transfer */}
-        <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <CreditCard className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-extrabold text-slate-900">
-                Rekening Penerimaan Sewa
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                Rekening tujuan pembayaran sewa kamar oleh penyewa
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">
-                Nama Bank
-              </label>
-              <select
-                value={bankName}
-                onChange={(e) => setBankName(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-primary"
-              >
-                <option value="Bank Mandiri">Bank Mandiri</option>
-                <option value="Bank BCA">Bank BCA</option>
-                <option value="Bank BRI">Bank BRI</option>
-                <option value="Bank BNI">Bank BNI</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">
-                Nomor Rekening
-              </label>
-              <input
-                type="text"
-                value={accountNumber}
-                onChange={(e) => setAccountNumber(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-primary"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Atas Nama Pemilik Rekening
-            </label>
-            <input
-              type="text"
-              value={accountHolder}
-              onChange={(e) => setAccountHolder(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-primary"
-            />
-          </div>
-        </div>
+        <PaymentMethodsManager
+          methods={paymentMethods}
+          onChange={setPaymentMethods}
+        />
       </div>
 
       {/* Tombol Simpan Perubahan */}

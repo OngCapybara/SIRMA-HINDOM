@@ -10,21 +10,47 @@ import { auth, db } from "../config/firebase";
 
 const generalSettingsRef = doc(db, "settings", "general");
 
-// Subscribe pengaturan umum properti & rekening pembayaran
+const DEFAULT_PAYMENT_METHODS = [
+  {
+    id: "pm-1",
+    type: "bank", // 'bank' | 'ewallet'
+    provider: "Bank BRI",
+    accountNumber: "114-00-1234567-8",
+    accountHolder: "Ibu Tuti",
+  },
+];
+
+// Subscribe pengaturan umum properti & daftar metode pembayaran
 export const subscribeGeneralSettings = (callback) => {
   return onSnapshot(generalSettingsRef, (snap) => {
     if (snap.exists()) {
-      callback(snap.data());
+      const data = snap.data();
+      const paymentMethods =
+        Array.isArray(data.paymentMethods) && data.paymentMethods.length > 0
+          ? data.paymentMethods
+          : data.bankName
+          ? [
+              {
+                id: "pm-legacy",
+                type: "bank",
+                provider: data.bankName,
+                accountNumber: data.accountNumber || "",
+                accountHolder: data.accountHolder || "Ibu Tuti",
+              },
+            ]
+          : DEFAULT_PAYMENT_METHODS;
+
+      callback({
+        ...data,
+        paymentMethods,
+      });
     } else {
       callback({
         propertyName: "HINDOM Pesisir Barat",
         propertyAddress: "Jl. Lintas Barat, Krui, Pesisir Barat, Lampung",
-        whatsappNumber: "6281273889921",
-        bankName: "Bank Mandiri",
-        accountNumber: "114-00-1234567-8",
-        accountHolder: "Ibu Tuti",
+        whatsappNumber: "085768457271",
         surveyHours: "08.00 – 17.00 WIB",
-        autoConfirmNotice: true,
+        paymentMethods: DEFAULT_PAYMENT_METHODS,
       });
     }
   });

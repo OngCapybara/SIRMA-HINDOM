@@ -9,11 +9,13 @@ import {
 } from 'lucide-react';
 import { compressImageToBase64 } from '../services/roomService';
 import { submitPaymentProof } from '../services/rentService';
+import PaymentMethodSelector from './PaymentMethodSelector';
 
 const formatRupiah = (angka) =>
   new Intl.NumberFormat('id-ID').format(angka || 0);
 
 export default function UploadProofModal({ rent, userProfile, onClose }) {
+  const [selectedMethod, setSelectedMethod] = useState(null);
   const [previewBase64, setPreviewBase64] = useState('');
   const [fileName, setFileName] = useState('');
   const [isDragging, setIsDragging] = useState(false);
@@ -72,6 +74,9 @@ export default function UploadProofModal({ rent, userProfile, onClose }) {
         userId: userProfile.uid,
         userName: userProfile.name,
         proofBase64: previewBase64,
+        paymentMethod: selectedMethod
+          ? `${selectedMethod.provider} (${selectedMethod.accountNumber})`
+          : 'Transfer Bank',
       });
       onClose();
     } catch {
@@ -83,11 +88,11 @@ export default function UploadProofModal({ rent, userProfile, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100"
+        className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Modal */}
@@ -106,10 +111,10 @@ export default function UploadProofModal({ rent, userProfile, onClose }) {
         </div>
 
         <p className="text-xs text-slate-500 leading-relaxed">
-          Silakan unggah gambar bukti pembayaran Anda untuk{' '}
+          Silakan transfer untuk unit{' '}
           <strong className="text-slate-700">{rent.room_number}</strong> sebesar{' '}
-          <strong className="text-primary">Rp {formatRupiah(rent.totalPrice)}</strong>.
-          Pastikan gambar terlihat jelas.
+          <strong className="text-primary">Rp {formatRupiah(rent.totalPrice)}</strong>{' '}
+          ke salah satu rekening/e-wallet berikut, lalu unggah bukti bayarnya.
         </p>
 
         {/* Alert Error */}
@@ -121,6 +126,12 @@ export default function UploadProofModal({ rent, userProfile, onClose }) {
         )}
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          {/* Daftar Pilihan Rekening & E-Wallet dari Pengaturan Admin */}
+          <PaymentMethodSelector
+            selectedMethod={selectedMethod}
+            onSelect={setSelectedMethod}
+          />
+
           {/* Dropzone Area */}
           {!previewBase64 ? (
             <label
@@ -130,13 +141,13 @@ export default function UploadProofModal({ rent, userProfile, onClose }) {
               }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
-              className={`border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
+              className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
                 isDragging
                   ? 'border-primary bg-blue-50/70'
                   : 'border-blue-200 bg-slate-50/70 hover:bg-blue-50/40 hover:border-primary/60'
               }`}
             >
-              <div className="w-11 h-11 rounded-full bg-white text-primary shadow-xs flex items-center justify-center mb-3">
+              <div className="w-10 h-10 rounded-full bg-white text-primary shadow-xs flex items-center justify-center mb-2.5">
                 <CloudUpload className="w-5 h-5" />
               </div>
               <p className="text-xs text-slate-700">
@@ -161,7 +172,7 @@ export default function UploadProofModal({ rent, userProfile, onClose }) {
               <img
                 src={previewBase64}
                 alt="Preview Bukti Transfer"
-                className="w-full max-h-56 object-contain bg-slate-100"
+                className="w-full max-h-52 object-contain bg-slate-100"
               />
               <div className="p-3 bg-white border-t border-slate-100 flex items-center justify-between gap-2">
                 <span className="text-[11px] text-slate-600 truncate">

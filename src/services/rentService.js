@@ -114,27 +114,32 @@ export const submitPaymentProof = async ({
   userId,
   userName,
   proofBase64,
+  paymentMethod = "Transfer Bank",
 }) => {
-  const paymentsCollection = collection(db, "payments");
+  const batch = writeBatch(db);
+  const paymentRef = doc(collection(db, "payments"));
 
-  await addDoc(paymentsCollection, {
+  batch.set(paymentRef, {
     rentId: rent.id,
     userId,
-    userName: userName || "Penyewa",
+    userName,
     roomId: rent.roomId,
     room_number: rent.room_number,
     durationType: rent.durationType,
-    amount: Number(rent.totalPrice) || 0,
+    amount: rent.totalPrice,
+    paymentMethod,
     proof_image: proofBase64,
-    status: "pending", // 'pending' | 'verified' | 'rejected'
+    status: "pending",
     created_at: serverTimestamp(),
   });
 
   const rentRef = doc(db, "rents", rent.id);
-  await updateDoc(rentRef, {
+  batch.update(rentRef, {
     status: "waiting_verification",
     updated_at: serverTimestamp(),
   });
+
+  await batch.commit();
 };
 
 // Subscribe semua transaksi pembayaran (untuk Admin Panel)
@@ -334,3 +339,4 @@ export const completeRentContract = async (rent) => {
 
   await batch.commit();
 };
+

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Calendar,
@@ -5,15 +6,16 @@ import {
   DoorOpen,
   ArrowRight,
   BedDouble,
-  Snowflake,
-  Wifi,
-  Bath,
   ChevronRight,
   Receipt,
   CheckCircle2,
   XCircle,
   Clock,
   Info,
+  CreditCard,
+  Wallet,
+  Copy,
+  Check,
 } from 'lucide-react';
 import {
   formatRupiah,
@@ -21,6 +23,8 @@ import {
   formatTanggalPanjang,
   getDurationLabel,
 } from '../../utils/formatters';
+import { FacilityIcon } from '../../utils/facilityIcon';
+import { subscribeGeneralSettings } from '../../services/settingsService';
 
 export default function TenantOverviewTab({
   activeRent,
@@ -28,6 +32,22 @@ export default function TenantOverviewTab({
   onUploadProof,
   onNavigateTab,
 }) {
+  const [paymentMethods, setPaymentMethods] = useState([]);
+  const [copiedId, setCopiedId] = useState(null);
+
+  useEffect(() => {
+    const unsub = subscribeGeneralSettings((settings) => {
+      setPaymentMethods(settings?.paymentMethods || []);
+    });
+    return () => unsub();
+  }, []);
+
+  const handleCopyAccount = (item) => {
+    navigator.clipboard.writeText(item.accountNumber);
+    setCopiedId(item.id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
   if (!activeRent) {
     return (
       <div className="bg-white rounded-3xl border border-slate-200/80 p-12 text-center shadow-2xs">
@@ -77,6 +97,7 @@ export default function TenantOverviewTab({
   };
 
   const badge = getBadge(activeRent.status);
+  const facilities = activeRent.facilities || [];
 
   return (
     <div className="space-y-6">
@@ -156,20 +177,20 @@ export default function TenantOverviewTab({
               {activeRent.floor} • Paket {getDurationLabel(activeRent.durationType)}
             </p>
 
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 text-[10px] font-medium text-slate-600">
-                <Snowflake className="w-3 h-3 text-primary" />
-                <span>AC</span>
-              </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 text-[10px] font-medium text-slate-600">
-                <Wifi className="w-3 h-3 text-primary" />
-                <span>WiFi</span>
-              </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 text-[10px] font-medium text-slate-600">
-                <Bath className="w-3 h-3 text-primary" />
-                <span>Kamar Mandi</span>
-              </span>
-            </div>
+            {/* Fasilitas Dinamis Kamar */}
+            {facilities.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                {facilities.map((fac, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 text-[10px] font-medium text-slate-600"
+                  >
+                    <FacilityIcon facility={fac} className="w-3 h-3 text-primary" />
+                    <span>{fac}</span>
+                  </span>
+                ))}
+              </div>
+            )}
 
             <div className="mt-4 pt-3 border-t border-slate-100 flex items-baseline gap-1">
               <span className="text-lg font-extrabold text-primary">
@@ -191,10 +212,88 @@ export default function TenantOverviewTab({
           </button>
         </div>
 
-        {/* KANAN: RIWAYAT TRANSAKSI */}
-        <div className="xl:col-span-7 bg-white rounded-3xl border border-slate-200/80 p-5 shadow-2xs flex flex-col justify-between">
+        {/* KANAN: TUJUAN TRANSFER + RIWAYAT TRANSAKSI */}
+        <div className="xl:col-span-7 bg-white rounded-3xl border border-slate-200/80 p-5 shadow-2xs flex flex-col justify-between space-y-5">
+          {/* Pilihan Tujuan Transfer dari Pengaturan Admin */}
+          {paymentMethods.length > 0 && (
+            <div>
+              <div className="flex items-center justify-between mb-2.5">
+                <div className="flex items-center gap-2">
+                  <CreditCard className="w-4 h-4 text-primary" />
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Tujuan Transfer Pembayaran
+                  </h3>
+                </div>
+                <span className="text-[11px] text-slate-400">
+                  Pilih salah satu rekening / e-wallet
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {paymentMethods.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3 rounded-2xl bg-slate-50/90 border border-slate-200/80 flex items-center justify-between gap-2.5"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                          item.type === 'ewallet'
+                            ? 'bg-purple-50 text-purple-600'
+                            : 'bg-blue-50 text-primary'
+                        }`}
+                      >
+                        {item.type === 'ewallet' ? (
+                          <Wallet className="w-4 h-4" />
+                        ) : (
+                          <CreditCard className="w-4 h-4" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-xs font-extrabold text-slate-900 truncate">
+                            {item.provider}
+                          </p>
+                          <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500 text-[9px] font-bold uppercase">
+                            {item.type === 'ewallet' ? 'E-Wallet' : 'Bank'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-bold text-primary truncate">
+                          {item.accountNumber}
+                        </p>
+                        <p className="text-[10px] text-slate-400 truncate">
+                          a.n. {item.accountHolder}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleCopyAccount(item)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-primary text-[11px] font-semibold text-slate-600 hover:text-primary shrink-0 cursor-pointer"
+                      title="Salin Nomor"
+                    >
+                      {copiedId === item.id ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-600" />
+                          <span className="text-emerald-600">Tersalin</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span>Salin</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Riwayat Transaksi */}
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <Receipt className="w-4 h-4 text-primary" />
                 <h3 className="text-sm font-extrabold text-slate-900">
@@ -211,7 +310,7 @@ export default function TenantOverviewTab({
             </div>
 
             {payments.length === 0 ? (
-              <div className="py-12 text-center border border-dashed border-slate-200 rounded-2xl">
+              <div className="py-10 text-center border border-dashed border-slate-200 rounded-2xl">
                 <p className="text-xs font-semibold text-slate-700">
                   Belum ada riwayat transaksi
                 </p>
@@ -220,7 +319,7 @@ export default function TenantOverviewTab({
                 </p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {payments.slice(0, 4).map((pay) => {
                   const isVerified = pay.status === 'verified';
                   const isRejected = pay.status === 'rejected';
@@ -244,7 +343,8 @@ export default function TenantOverviewTab({
                             Pembayaran Sewa {pay.room_number}
                           </p>
                           <p className="text-[11px] text-slate-400 mt-0.5">
-                            {formatTanggalPendek(pay.created_at)} • Transfer Bank
+                            {formatTanggalPendek(pay.created_at)} •{' '}
+                            {pay.paymentMethod || 'Transfer Bank'}
                           </p>
                         </div>
                       </div>
@@ -276,7 +376,7 @@ export default function TenantOverviewTab({
             )}
           </div>
 
-          <div className="mt-5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-start gap-2.5">
+          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-start gap-2.5">
             <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
             <p className="text-[11px] text-slate-500 leading-relaxed">
               Kuitansi resmi digital diterbitkan otomatis oleh sistem HINDOM setelah verifikasi admin pengelola.
