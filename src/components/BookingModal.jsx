@@ -2,9 +2,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   X,
-  Snowflake,
-  Wifi,
-  Bath,
   ShieldCheck,
   ArrowRight,
   Loader2,
@@ -12,9 +9,8 @@ import {
 } from 'lucide-react';
 import { auth } from '../config/firebase';
 import { createRentBooking } from '../services/rentService';
-
-const formatRupiah = (angka) =>
-  new Intl.NumberFormat('id-ID').format(angka || 0);
+import { formatRupiah } from '../utils/formatters';
+import { FacilityIcon } from '../utils/facilityIcon';
 
 export default function BookingModal({ room, onClose }) {
   const navigate = useNavigate();
@@ -53,13 +49,6 @@ export default function BookingModal({ room, onClose }) {
 
   const selectedOption =
     durationOptions.find((opt) => opt.id === durationType) || durationOptions[1];
-
-  const renderFacilityIcon = (facility) => {
-    const lower = facility.toLowerCase();
-    if (lower.includes('ac')) return <Snowflake className="w-3 h-3 text-primary" />;
-    if (lower.includes('wifi')) return <Wifi className="w-3 h-3 text-primary" />;
-    return <Bath className="w-3 h-3 text-primary" />;
-  };
 
   const handleConfirmBooking = async () => {
     const currentUser = auth.currentUser;
@@ -115,7 +104,7 @@ export default function BookingModal({ room, onClose }) {
         </div>
 
         {/* Kartu Ringkasan Kamar Terpilih */}
-        <div className="mt-4 p-3.5 rounded-2xl bg-slate-50/90 border border-slate-200/70 flex items-center gap-4">
+        <div className="mt-4 p-3.5 rounded-2xl bg-slate-50/90 border border-slate-200/70 flex items-start gap-4">
           <div className="w-20 h-16 rounded-xl bg-slate-200 overflow-hidden shrink-0">
             {room.image_url ? (
               <img
@@ -141,16 +130,16 @@ export default function BookingModal({ room, onClose }) {
             </div>
 
             <p className="text-[11px] text-slate-500 mt-0.5">
-              {room.floor || 'Lantai 1'} • Tipe Standar Nyaman
+              {room.floor || 'Lantai 1'}
             </p>
 
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {(room.facilities || []).slice(0, 3).map((fac, idx) => (
+              {(room.facilities || []).map((fac, idx) => (
                 <span
                   key={idx}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200/80 text-[10px] font-medium text-slate-600"
                 >
-                  {renderFacilityIcon(fac)}
+                  <FacilityIcon facility={fac} className="w-3 h-3 text-primary" />
                   <span>{fac}</span>
                 </span>
               ))}
@@ -179,7 +168,6 @@ export default function BookingModal({ room, onClose }) {
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    {/* Radio Circle */}
                     <span
                       className={`w-4 h-4 rounded-full flex items-center justify-center border ${
                         isSelected

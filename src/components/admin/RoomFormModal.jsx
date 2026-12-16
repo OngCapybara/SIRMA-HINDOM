@@ -2,6 +2,25 @@ import { useState } from 'react';
 import { X, Upload, Loader2, BedDouble } from 'lucide-react';
 import { saveRoom, compressImageToBase64 } from '../../services/roomService';
 
+const AVAILABLE_FACILITIES = [
+  'WiFi',
+  'Kipas',
+  'Kamar Mandi Dalam',
+  'Kamar Mandi Luar',
+  'Kasur',
+  'Lemari',
+  'Meja',
+  'Listrik Meteran Sendiri',
+  'Listrik Include',
+];
+
+const EXCLUSIVE_PAIRS = {
+  'Kamar Mandi Dalam': 'Kamar Mandi Luar',
+  'Kamar Mandi Luar': 'Kamar Mandi Dalam',
+  'Listrik Meteran Sendiri': 'Listrik Include',
+  'Listrik Include': 'Listrik Meteran Sendiri',
+};
+
 export default function RoomFormModal({ room, onClose }) {
   const isEdit = Boolean(room);
 
@@ -9,20 +28,25 @@ export default function RoomFormModal({ room, onClose }) {
   const [floor, setFloor] = useState(room?.floor || 'Lantai 1');
   const [status, setStatus] = useState(room?.status || 'tersedia');
   const [priceDaily, setPriceDaily] = useState(room?.price?.daily ?? 100000);
-  const [priceMonthly, setPriceMonthly] = useState(room?.price?.monthly ?? 1000000);
-  const [priceYearly, setPriceYearly] = useState(room?.price?.yearly ?? 10000000);
+  const [priceMonthly, setPriceMonthly] = useState(room?.price?.monthly ?? 800000);
+  const [priceYearly, setPriceYearly] = useState(room?.price?.yearly ?? 8000000);
   const [facilities, setFacilities] = useState(
-    room?.facilities?.length ? room.facilities : ['AC', 'WiFi', 'Kamar Mandi']
+    room?.facilities?.length
+      ? room.facilities
+      : ['WiFi', 'Kamar Mandi Dalam', 'Kasur', 'Lemari', 'Meja', 'Listrik Include']
   );
   const [imageUrl, setImageUrl] = useState(room?.image_url || '');
   const [saving, setSaving] = useState(false);
 
-  const availableFacilities = ['AC', 'WiFi', 'Kamar Mandi', 'Kasur', 'Lemari', 'Meja'];
-
   const toggleFacility = (fac) => {
-    setFacilities((prev) =>
-      prev.includes(fac) ? prev.filter((item) => item !== fac) : [...prev, fac]
-    );
+    setFacilities((prev) => {
+      if (prev.includes(fac)) {
+        return prev.filter((item) => item !== fac);
+      }
+      const opposite = EXCLUSIVE_PAIRS[fac];
+      const filtered = opposite ? prev.filter((item) => item !== opposite) : prev;
+      return [...filtered, fac];
+    });
   };
 
   const handleImageFile = async (e) => {
@@ -42,7 +66,6 @@ export default function RoomFormModal({ room, onClose }) {
 
     setSaving(true);
     try {
-      // Gunakan ID lama saat edit, atau buat slug ID rapi saat tambah baru (misal "kamar-no-02")
       const targetId = isEdit
         ? room.id
         : roomNumber
@@ -106,7 +129,7 @@ export default function RoomFormModal({ room, onClose }) {
               <input
                 type="text"
                 required
-                placeholder="No. 02"
+                placeholder="101"
                 value={roomNumber}
                 onChange={(e) => setRoomNumber(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-primary"
@@ -191,7 +214,7 @@ export default function RoomFormModal({ room, onClose }) {
               Fasilitas Kamar
             </label>
             <div className="flex flex-wrap gap-2">
-              {availableFacilities.map((fac) => {
+              {AVAILABLE_FACILITIES.map((fac) => {
                 const active = facilities.includes(fac);
                 return (
                   <button
