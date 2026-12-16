@@ -144,7 +144,7 @@ export const subscribeLiveChat = (userId, callback) => {
   });
 };
 
-// 4. Kirim pesan Live Chat ke Firestore
+// 4. Kirim pesan Live Chat ke Firestore (dari Penyewa maupun Admin)
 export const sendLiveChatMessage = async ({
   userId,
   userName,
@@ -158,6 +158,8 @@ export const sendLiveChatMessage = async ({
       userId,
       userName: userName || "Penyewa",
       lastMessage: text,
+      lastSenderRole: senderRole,
+      unreadByAdmin: senderRole !== "admin",
       updated_at: serverTimestamp(),
     },
     { merge: true }
@@ -170,4 +172,69 @@ export const sendLiveChatMessage = async ({
     text,
     created_at: serverTimestamp(),
   });
+};
+
+// 5. Subscribe seluruh ruang obrolan untuk Admin Inbox (/admin/obrolan)
+export const subscribeAllChatRooms = (callback) => {
+  const chatsRef = collection(db, "chats");
+  return onSnapshot(chatsRef, (snapshot) => {
+    const rooms = snapshot.docs
+      .map((d) => ({
+        id: d.id,
+        ...d.data(),
+      }))
+      .sort((a, b) => {
+        const tA = a.updated_at?.toMillis?.() || a.lastMessageAt?.toMillis?.() || 0;
+        const tB = b.updated_at?.toMillis?.() || b.lastMessageAt?.toMillis?.() || 0;
+        return tB - tA;
+      });
+    callback(rooms);
+  });
+};
+
+// 6. Alias subscribe pesan untuk Admin Inbox
+export const subscribeChatMessages = (chatId, callback) => {
+  if (!chatId) return () => {};
+  return subscribeLiveChat(chatId, callback);
+};
+
+// 7. Kirim balasan pesan sebagai Admin (Ibu Tuti)
+export const sendAdminChatMessage = async ({
+  chatId,
+  adminId,
+  adminName = "Ibu Tuti",
+  text,
+}) => {
+  if (!chatId || !text.trim()) return;
+  const cleanText = text.trim();
+
+  await setDoc(
+    doc(db, "chats", chatId),
+    {
+      lastMessage: cleanText,
+      lastSenderRole: "admin",
+      unreadByAdmin: false,
+      updated_at: serverTimestamp(),
+    },
+    { merge: true }
+  );
+
+  const messagesRef = collection(db, "chats", chatId, "message");
+  await addDoc(messagesRef, {
+    senderId: adminId,
+    senderName: adminName,
+    senderRole: "admin",
+    text: cleanText,
+    created_at: serverTimestamp(),
+  });
+};
+
+// 8. Tandai obrolan sudah dibaca oleh Admin
+export const markChatAsReadByAdmin = async (chatId) => {
+  if (!chatId) return;
+  await setDoc(
+    doc(db, "chats", chatId),
+    { unreadByAdmin: false },
+    { merge: true }
+  );
 };

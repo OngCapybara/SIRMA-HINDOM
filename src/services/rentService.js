@@ -9,6 +9,7 @@ import {
   serverTimestamp,
   doc,
   updateDoc,
+  writeBatch,
 } from "firebase/firestore";
 import { db } from "../config/firebase";
 
@@ -134,4 +135,101 @@ export const submitPaymentProof = async ({
     status: "waiting_verification",
     updated_at: serverTimestamp(),
   });
+};
+
+// Subscribe semua transaksi pembayaran (untuk Admin Panel)
+export const subscribeAllPayments = (callback) => {
+  const paymentsCollection = collection(db, "payments");
+  return onSnapshot(paymentsCollection, (snapshot) => {
+    const items = snapshot.docs
+      .map((d) => ({
+        id: d.id,
+        ...d.data(),
+      }))
+      .sort((a, b) => {
+        const timeA = a.created_at?.toMillis?.() || 0;
+        const timeB = b.created_at?.toMillis?.() || 0;
+        return timeB - timeA;
+      });
+    callback(items);
+  });
+};
+
+// Hitung tanggal mulai & jatuh tempo kontrak berdasarkan durasi sewa
+const calculateContractDates = (durationType) => {
+  const start = new Date();
+  const due = new Date(start);
+
+  if (durationType === "daily") {
+    due.setDate(due.getDate() + 1);
+  } else if (durationType === "yearly") {
+    due.setFullYear(due.getFullYear() + 1);
+  } else {
+    due.setMonth(due.getMonth() + 1);
+  }
+
+  const fmt = (d) =>
+    d.toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+
+  return {
+    start_date: fmt(start),
+    due_date: fmt(due),
+  };
+};
+
+// Verifikasi atau tolak bukti pembayaran oleh Admin secara atomik (writeBatch)
+export const verifyPaymentTransaction = async ({
+  payment,
+  decision, // 'verified' | 'rejected'
+  rejectReason = "",
+}) => {
+  const batch = writeBatch(db);
+  const paymentRef = doc(db, "payments", payment.id);
+
+  if (decision === "verified") {
+    const { start_date, due_date } = calculateContractDates(payment.durationType);
+
+    batch.update(paymentRef, {
+      status: "verified",
+      verified_at: serverTimestamp(),
+    });
+
+    if (payment.rentId) {
+      const rentRef = doc(db, "rents", payment.rentId);
+      batch.update(rentRef, {
+        status: "active",
+        start_date,
+        due_date,
+        updated_at: serverTimestamp(),
+      });
+    }
+
+    if (payment.roomId) {
+      const roomRef = doc(db, "rooms", payment.roomId);
+      batch.update(roomRef, {
+        status: "terisi",
+        updated_at: serverTimestamp(),
+      });
+    }
+  } else {
+    batch.update(paymentRef, {
+      status: "rejected",
+      reject_reason: rejectReason.trim() || "Bukti transfer tidak valid",
+      verified_at: serverTimestamp(),
+    });
+
+    if (payment.rentId) {
+      const rentRef = doc(db, "rents", payment.rentId);
+      batch.update(rentRef, {
+        status: "rejected",
+        updated_at: serverTimestamp(),
+      });
+    }
+  }
+
+  await batch.commit();
 };
