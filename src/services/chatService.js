@@ -14,7 +14,83 @@ import { HINDOM_KNOWLEDGE_CHUNKS } from "../data/hindomKnowledge";
 const formatRupiah = (angka) =>
   new Intl.NumberFormat("id-ID").format(angka || 0);
 
-// 1. Mesin Information Retrieval (IR) lokal untuk memilih dokumen paling relevan & hemat token
+// 1. Fast-Path IR Lokal (0 token API Gemini untuk pertanyaan rutin & tombol cepat)
+const tryLocalAnswer = (userMessage, liveRooms = []) => {
+  const q = userMessage.toLowerCase().trim();
+
+  // Sapaan singkat
+  if (/^(halo|hai|hi|assalamualaikum|permisi|pagi|siang|sore|malam)\b/.test(q) && q.split(/\s+/).length <= 3) {
+    return "Halo! Ada yang bisa saya bantu seputar kamar kos & kontrakan HINDOM di Tj. Setia, Pesisir Barat? Anda bisa tanya ketersediaan kamar, harga, fasilitas, atau syarat sewa.";
+  }
+
+  // Cek ketersediaan kamar
+  if (
+    q === "cek ketersediaan kamar" ||
+    q === "kamar kosong" ||
+    q === "kamar tersedia"
+  ) {
+    const available = liveRooms.filter((r) => r.status === "tersedia");
+    if (!available.length) {
+      return "Saat ini seluruh unit kamar HINDOM sedang terisi. Silakan hubungi Ibu Tuti melalui tab Live Chat untuk informasi daftar tunggu.";
+    }
+    const list = available
+      .map(
+        (r) =>
+          `• Kamar ${r.room_number} (${r.floor || "Lt.1"}) – Rp ${formatRupiah(
+            r.price?.monthly
+          )}/bln`
+      )
+      .join("\n");
+    return `Saat ini ada ${available.length} kamar tersedia:\n${list}\n\nAnda dapat langsung melakukan booking melalui menu Katalog Kamar.`;
+  }
+
+  // Informasi harga sewa
+  if (q === "informasi harga sewa" || q === "harga kamar") {
+    if (!liveRooms.length) {
+      return "Data harga kamar belum tersedia saat ini. Silakan tanyakan langsung kepada Ibu Tuti melalui tab Live Chat.";
+    }
+    const prices = liveRooms
+      .map((r) => r.price?.monthly || 0)
+      .filter((p) => p > 0);
+    if (!prices.length) {
+      return "Harga kamar dapat dilihat langsung pada menu Katalog Kamar.";
+    }
+    const min = Math.min(...prices);
+    const max = Math.max(...prices);
+    return `Tarif sewa kamar di HINDOM berkisar antara Rp ${formatRupiah(
+      min
+    )} hingga Rp ${formatRupiah(
+      max
+    )} per bulan (tersedia pula pilihan durasi sewa sesuai masing-masing unit). Cek detail tiap kamar di menu Katalog Kamar.`;
+  }
+
+  // Rekomendasi kamar terbaik (urutkan kamar tersedia berdasarkan harga termurah & fasilitas terbanyak)
+  if (q === "rekomendasi kamar terbaik") {
+    const available = liveRooms.filter((r) => r.status === "tersedia");
+    if (!available.length) {
+      return "Maaf, belum ada kamar yang tersedia untuk direkomendasikan saat ini. Silakan hubungi Ibu Tuti di tab Live Chat.";
+    }
+    const sorted = [...available].sort((a, b) => {
+      const priceDiff = (a.price?.monthly || 0) - (b.price?.monthly || 0);
+      if (priceDiff !== 0) return priceDiff;
+      return (b.facilities?.length || 0) - (a.facilities?.length || 0);
+    });
+    const top = sorted.slice(0, 2);
+    const list = top
+      .map((r, i) => {
+        const fac = (r.facilities || []).slice(0, 4).join(", ");
+        return `${i + 1}. Kamar ${r.room_number} (${r.floor || "Lt.1"}) – Rp ${formatRupiah(
+          r.price?.monthly
+        )}/bln${fac ? ` | Fasilitas: ${fac}` : ""}`;
+      })
+      .join("\n");
+    return `Berikut rekomendasi kamar tersedia terbaik saat ini:\n${list}\n\nSilakan klik menu Katalog Kamar untuk melihat foto lengkap dan booking.`;
+  }
+
+  return null;
+};
+
+// 2. Mesin Information Retrieval (IR) lokal untuk memilih dokumen paling relevan & hemat token
 const retrieveRelevantContext = (userQuery, liveRooms = []) => {
   const qLower = userQuery.toLowerCase();
   const tokens = qLower.split(/\W+/).filter((t) => t.length > 2);
@@ -57,7 +133,8 @@ const retrieveRelevantContext = (userQuery, liveRooms = []) => {
   let roomContextText = "";
   if (needsRoomData) {
     if (!liveRooms.length) {
-      roomContextText = "DATA KAMAR LIVE: Belum ada unit kamar terdaftar di database.";
+      roomContextText =
+        "DATA KAMAR LIVE: Belum ada unit kamar terdaftar di database.";
     } else {
       const available = liveRooms.filter((r) => r.status === "tersedia");
       const compactList = liveRooms
@@ -76,10 +153,17 @@ const retrieveRelevantContext = (userQuery, liveRooms = []) => {
   return [retrievedDocsText, roomContextText].filter(Boolean).join("\n\n");
 };
 
-// 2. Panggil Google Gemini API dengan konteks hasil retrieval
-export const askHindomAI = async (userMessage, chatHistory = [], liveRooms = []) => {
-  const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+// 3. Panggil Google Gemini API dengan konteks hasil retrieval (jika tidak tertangkap Fast-Path)
+export const askHindomAI = async (
+  userMessage,
+  chatHistory = [],
+  liveRooms = []
+) => {
+  // Cek jawaban instan lokal (0 token) terlebih dahulu
+  const localReply = tryLocalAnswer(userMessage, liveRooms);
+  if (localReply) return localReply;
 
+  const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
   if (!apiKey) {
     return "Konfigurasi VITE_GEMINI_API_KEY belum ditemukan di .env. Silakan hubungi pengelola.";
   }
@@ -89,11 +173,19 @@ export const askHindomAI = async (userMessage, chatHistory = [], liveRooms = [])
 
   const retrievedContext = retrieveRelevantContext(userMessage, liveRooms);
 
-  const systemPrompt = `Kamu adalah HINDOM AI Assistant (pengelolaan kos & kontrakan HINDOM di Krui, Pesisir Barat, Lampung). Jawab ramah, singkat, akurat dalam Bahasa Indonesia HANYA berdasarkan konteks berikut. Jika tidak ada di konteks, arahkan ke tab "Live Chat" untuk bicara dengan Ibu Tuti.\n\nKONTEKS RELEVAN:\n${retrievedContext}`;
+  const systemPrompt = `Kamu adalah HINDOM AI Assistant (pengelolaan kos & kontrakan HINDOM di Tj. Setia, Pesisir Selatan, Pesisir Barat, Lampung). Jawab ramah, singkat, akurat dalam Bahasa Indonesia HANYA berdasarkan konteks berikut. Jika tidak ada di konteks, arahkan ke tab "Live Chat" untuk bicara dengan Ibu Tuti.\n\nKONTEKS RELEVAN:\n${retrievedContext}`;
 
-  // Kirim maksimal 4 pesan terakhir agar konsumsi token tetap rendah
+  // Cegah pesan terakhir user terkirim dobel (karena ChatWidget sudah memasukkannya ke chatHistory)
+  const historyWithoutCurrent =
+    chatHistory.length > 0 &&
+    chatHistory[chatHistory.length - 1]?.sender === "user" &&
+    chatHistory[chatHistory.length - 1]?.text === userMessage
+      ? chatHistory.slice(0, -1)
+      : chatHistory;
+
+  // Kirim maksimal 4 pesan sebelumnya agar konsumsi token tetap rendah
   const contents = [
-    ...chatHistory.slice(-4).map((msg) => ({
+    ...historyWithoutCurrent.slice(-4).map((msg) => ({
       role: msg.sender === "user" ? "user" : "model",
       parts: [{ text: msg.text }],
     })),
@@ -131,7 +223,7 @@ export const askHindomAI = async (userMessage, chatHistory = [], liveRooms = [])
   );
 };
 
-// 3. Subscribe pesan Live Chat antara Penyewa dan Admin (Ibu Tuti)
+// 4. Subscribe pesan Live Chat antara Penyewa dan Admin (Ibu Tuti)
 export const subscribeLiveChat = (userId, callback) => {
   const messagesRef = collection(db, "chats", userId, "message");
   const q = query(messagesRef, orderBy("created_at", "asc"));
@@ -144,7 +236,7 @@ export const subscribeLiveChat = (userId, callback) => {
   });
 };
 
-// 4. Kirim pesan Live Chat ke Firestore (dari Penyewa maupun Admin)
+// 5. Kirim pesan Live Chat ke Firestore (dari Penyewa maupun Admin)
 export const sendLiveChatMessage = async ({
   userId,
   userName,
@@ -174,7 +266,7 @@ export const sendLiveChatMessage = async ({
   });
 };
 
-// 5. Subscribe seluruh ruang obrolan untuk Admin Inbox (/admin/obrolan)
+// 6. Subscribe seluruh ruang obrolan untuk Admin Inbox (/admin/obrolan)
 export const subscribeAllChatRooms = (callback) => {
   const chatsRef = collection(db, "chats");
   return onSnapshot(chatsRef, (snapshot) => {
@@ -184,21 +276,23 @@ export const subscribeAllChatRooms = (callback) => {
         ...d.data(),
       }))
       .sort((a, b) => {
-        const tA = a.updated_at?.toMillis?.() || a.lastMessageAt?.toMillis?.() || 0;
-        const tB = b.updated_at?.toMillis?.() || b.lastMessageAt?.toMillis?.() || 0;
+        const tA =
+          a.updated_at?.toMillis?.() || a.lastMessageAt?.toMillis?.() || 0;
+        const tB =
+          b.updated_at?.toMillis?.() || b.lastMessageAt?.toMillis?.() || 0;
         return tB - tA;
       });
     callback(rooms);
   });
 };
 
-// 6. Alias subscribe pesan untuk Admin Inbox
+// 7. Alias subscribe pesan untuk Admin Inbox
 export const subscribeChatMessages = (chatId, callback) => {
   if (!chatId) return () => {};
   return subscribeLiveChat(chatId, callback);
 };
 
-// 7. Kirim balasan pesan sebagai Admin (Ibu Tuti)
+// 8. Kirim balasan pesan sebagai Admin (Ibu Tuti)
 export const sendAdminChatMessage = async ({
   chatId,
   adminId,
@@ -229,7 +323,7 @@ export const sendAdminChatMessage = async ({
   });
 };
 
-// 8. Tandai obrolan sudah dibaca oleh Admin
+// 9. Tandai obrolan sudah dibaca oleh Admin
 export const markChatAsReadByAdmin = async (chatId) => {
   if (!chatId) return;
   await setDoc(

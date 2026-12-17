@@ -7,6 +7,30 @@ const QUICK_QUESTIONS = [
   'Pertanyaan lainnya',
 ];
 
+// Ubah markdown sederhana (**bold** dan *italic*) menjadi elemen React
+const renderFormattedText = (text) => {
+  if (!text) return null;
+  const parts = text.split(/(\*\*.*?\*\*|\*[^*]+\*)/g);
+
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={idx} className="font-bold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*')) {
+      return (
+        <em key={idx} className="italic">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+};
+
 export default function AiChatTab({ messages, isTyping, onSendQuickQuestion }) {
   return (
     <>
@@ -30,7 +54,7 @@ export default function AiChatTab({ messages, isTyping, onSendQuickQuestion }) {
                 : 'bg-white text-slate-700 border border-slate-100 rounded-bl-xs'
             }`}
           >
-            {msg.text}
+            {msg.sender === 'bot' ? renderFormattedText(msg.text) : msg.text}
           </div>
         </div>
       ))}
