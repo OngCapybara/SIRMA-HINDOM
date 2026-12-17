@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { ShieldCheck, Loader2, DoorOpen } from 'lucide-react';
 import { subscribeRooms } from '../services/roomService';
 import BookingModal from '../components/BookingModal';
@@ -7,6 +7,8 @@ import KatalogFilterBar from '../components/katalog/KatalogFilterBar';
 import KatalogRoomCard from '../components/katalog/KatalogRoomCard';
 
 export default function KatalogPage() {
+  const { openChat } = useOutletContext() || {};
+
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -143,12 +145,13 @@ export default function KatalogPage() {
             </div>
           </div>
 
-          <Link
-            to="/syarat-ketentuan"
-            className="px-4 py-2.5 rounded-xl border border-slate-200 hover:border-primary text-xs font-semibold text-primary transition-colors shrink-0"
+          <button
+            type="button"
+            onClick={openChat}
+            className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-primary hover:bg-blue-50/50 text-xs font-semibold text-primary transition-colors shrink-0 cursor-pointer"
           >
             Tanya Syarat Sewa
-          </Link>
+          </button>
         </div>
       </div>
 
