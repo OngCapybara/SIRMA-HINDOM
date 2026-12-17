@@ -1,9 +1,14 @@
 import { Building2, Calendar, Wallet, CheckCircle2, Clock, ShieldCheck } from 'lucide-react';
 import { formatTanggalPendek } from '../../utils/formatters';
 
-export default function StatusSummaryCards({ rents }) {
+export default function StatusSummaryCards({ rents = [], paymentMethods = [] }) {
   const activeRents = rents.filter((r) => r.status === 'active');
   const nearestRent = activeRents[0] || rents[0] || null;
+
+  const paymentMethodLabel =
+  paymentMethods.length > 0
+    ? paymentMethods.map((m) => m.provider).join(' / ')
+    : 'Transfer Bank';
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -57,15 +62,15 @@ export default function StatusSummaryCards({ rents }) {
 
       {/* Kartu 3: Metode Pembayaran */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 flex items-center justify-between shadow-2xs">
-        <div>
+        <div className="min-w-0 pr-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
             METODE PEMBAYARAN
           </span>
-          <h3 className="text-xl font-extrabold text-slate-900 mt-1">
-            Transfer Bank Mandiri
+          <h3 className="text-xl font-extrabold text-slate-900 mt-1 truncate">
+            {paymentMethodLabel}
           </h3>
           <p className="inline-flex items-center gap-1 text-[11px] text-slate-500 mt-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
             <span>Verifikasi Pengelola 1x24 Jam</span>
           </p>
         </div>

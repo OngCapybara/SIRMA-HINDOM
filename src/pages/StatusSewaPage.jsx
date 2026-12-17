@@ -17,6 +17,7 @@ import {
   subscribeUserPayments,
   cancelRentBooking,
 } from '../services/rentService';
+import { subscribeGeneralSettings } from '../services/settingsService';
 import StatusSummaryCards from '../components/tenant/StatusSummaryCards';
 import ContractHistoryTable from '../components/tenant/ContractHistoryTable';
 import UploadProofModal from '../components/UploadProofModal';
@@ -27,6 +28,7 @@ export default function StatusSewaPage({ onOpenChat }) {
 
   const [rents, setRents] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [paymentMethods, setPaymentMethods] = useState([]);
   const [selectedRent, setSelectedRent] = useState(null);
 
   useEffect(() => {
@@ -46,6 +48,13 @@ export default function StatusSewaPage({ onOpenChat }) {
       setAuthLoading(false);
     });
     return () => unsubAuth();
+  }, []);
+
+  useEffect(() => {
+    const unsubSettings = subscribeGeneralSettings((settings) => {
+      setPaymentMethods(settings?.paymentMethods || []);
+    });
+    return () => unsubSettings();
   }, []);
 
   useEffect(() => {
@@ -135,7 +144,7 @@ export default function StatusSewaPage({ onOpenChat }) {
         </div>
 
         {/* 3 Kartu Ringkasan Atas */}
-        <StatusSummaryCards rents={rents} />
+        <StatusSummaryCards rents={rents} paymentMethods={paymentMethods} />
 
         {/* Tabel Daftar Inventaris & Riwayat Kontrak */}
         <ContractHistoryTable
