@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   MapPin,
@@ -7,6 +8,8 @@ import {
   ShieldCheck,
   Headset,
 } from 'lucide-react';
+import { subscribeGeneralSettings } from '../services/settingsService';
+import LocationSection from '../components/LocationSection';
 
 const features = [
   {
@@ -36,6 +39,13 @@ const features = [
 ];
 
 export default function LandingPage() {
+  const [settings, setSettings] = useState(null);
+
+  useEffect(() => {
+    const unsub = subscribeGeneralSettings(setSettings);
+    return () => unsub();
+  }, []);
+
   return (
     <div className="relative flex-1 flex flex-col justify-between overflow-hidden bg-gradient-to-b from-slate-50/70 via-white to-blue-50/60">
       {/* Dekorasi Gelombang Halus di Latar Belakang */}
@@ -47,14 +57,17 @@ export default function LandingPage() {
       {/* Hero Section */}
       <section className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-14 text-center">
         {/* Badge Lokasi */}
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary-light border border-blue-100 text-primary text-xs font-semibold mb-8">
+        <a
+          href="#lokasi"
+          className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary-light border border-blue-100 hover:border-primary/40 text-primary text-xs font-semibold mb-8 transition-colors"
+        >
           <MapPin className="w-3.5 h-3.5" />
           <span>Pesisir Barat, Lampung</span>
-        </div>
+        </a>
 
         {/* Judul Utama */}
         <h1 className="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight max-w-3xl mx-auto">
-          Sewa Kamar Kontrakan Kini Lebih Mudah &{' '}
+          Sewa Kamar Kontrakan Kini Lebih Mudah &amp;{' '}
           <span className="text-primary">Real-Time</span>
         </h1>
 
@@ -100,6 +113,11 @@ export default function LandingPage() {
           })}
         </div>
       </section>
+
+      {/* Section Lokasi & Peta Interaktif */}
+      <div className="relative z-10 w-full">
+        <LocationSection settings={settings} />
+      </div>
     </div>
   );
 }
