@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { CalendarClock, CalendarPlus, LogOut, AlertTriangle } from 'lucide-react';
+import { CalendarClock, CalendarPlus, LogOut, AlertTriangle, Eye } from 'lucide-react';
 import { getDurationLabel } from '../../utils/formatters';
 import { completeRentContract } from '../../services/rentService';
+import Swal from 'sweetalert2';
 import ExtendRentModal from './ExtendRentModal';
+import TenantDetailModal from './TenantDetailModal';
 
 const getRemainingDaysBadge = (dueDateStr) => {
   if (!dueDateStr) return null;
@@ -49,25 +51,47 @@ const getRemainingDaysBadge = (dueDateStr) => {
 
 export default function ActiveRentsMonitorSection({ rents, rooms = [] }) {
   const [extendingRent, setExtendingRent] = useState(null);
+  const [selectedTenantRent, setSelectedTenantRent] = useState(null);
   const [completingId, setCompletingId] = useState(null);
 
   const activeRents = rents.filter((r) => r.status === 'active');
 
   const handleCheckout = async (rent) => {
-    const ok = window.confirm(
-      `Selesaikan kontrak sewa Kamar ${rent.room_number} atas nama ${rent.userName}? Status kamar akan kembali menjadi Tersedia.`
-    );
-    if (!ok) return;
-
+    const result = await Swal.fire({
+      title: 'Selesaikan Kontrak Sewa?',
+      html: `Kontrak <b>Kamar ${rent.room_number}</b> atas nama <b>${rent.userName}</b> akan diselesaikan. Status kamar akan kembali menjadi <b>Tersedia</b>.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e11d48', // rose-600
+      cancelButtonColor: '#64748b',  // slate-500
+      confirmButtonText: 'Ya, Selesaikan',
+      cancelButtonText: 'Batal',
+      reverseButtons: true,
+    });
+  
+    if (!result.isConfirmed) return;
+  
     setCompletingId(rent.id);
-    try {
-      await completeRentContract(rent);
-    } catch (err) {
-      alert(`Gagal menyelesaikan kontrak: ${err.message}`);
-    } finally {
-      setCompletingId(null);
-    }
-  };
+      try {
+        await completeRentContract(rent);
+        Swal.fire({
+          title: 'Berhasil!',
+          text: `Kontrak Kamar ${rent.room_number} telah diselesaikan.`,
+          icon: 'success',
+          timer: 1800,
+          showConfirmButton: false,
+        });
+      } catch (err) {
+        Swal.fire({
+          title: 'Gagal Menyelesaikan Kontrak',
+          text: err.message,
+          icon: 'error',
+          confirmButtonColor: '#2563eb',
+        });
+      } finally {
+        setCompletingId(null);
+      }
+    };
 
   const selectedRoomObj = extendingRent
     ? rooms.find((rm) => rm.id === extendingRent.roomId) || null
@@ -148,6 +172,15 @@ export default function ActiveRentsMonitorSection({ rents, rooms = [] }) {
                     <div className="inline-flex items-center justify-end gap-2">
                       <button
                         type="button"
+                        onClick={() => setSelectedTenantRent(rent)}
+                        title="Lihat Detail Penyewa"
+                        className="inline-flex items-center justify-center p-1.5 rounded-xl border border-slate-200 hover:border-primary hover:bg-blue-50 text-slate-600 hover:text-primary transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => setExtendingRent(rent)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold shadow-2xs cursor-pointer"
                       >
@@ -177,6 +210,11 @@ export default function ActiveRentsMonitorSection({ rents, rooms = [] }) {
         rent={extendingRent}
         room={selectedRoomObj}
         onClose={() => setExtendingRent(null)}
+      />
+
+      <TenantDetailModal
+        rent={selectedTenantRent}
+        onClose={() => setSelectedTenantRent(null)}
       />
     </div>
   );
