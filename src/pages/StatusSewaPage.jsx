@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import {
   Download,
   Receipt,
@@ -8,6 +8,7 @@ import {
   Loader2,
   DoorOpen,
   ArrowRight,
+  MessageCircle,
 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
@@ -22,13 +23,27 @@ import StatusSummaryCards from '../components/tenant/StatusSummaryCards';
 import ContractHistoryTable from '../components/tenant/ContractHistoryTable';
 import UploadProofModal from '../components/UploadProofModal';
 
-export default function StatusSewaPage({ onOpenChat }) {
+const formatWaLink = (number) => {
+  const cleaned = (number || '').replace(/\D/g, '');
+  const normalized = cleaned.startsWith('0')
+    ? `62${cleaned.slice(1)}`
+    : cleaned;
+  const text = encodeURIComponent(
+    'Halo Ibu Tuti, saya ingin mengonfirmasi perpanjangan kontrak sewa kamar di HINDOM.'
+  );
+  return `https://wa.me/${normalized}?text=${text}`;
+};
+
+export default function StatusSewaPage() {
+  const { openChat } = useOutletContext() || {};
+
   const [userProfile, setUserProfile] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
 
   const [rents, setRents] = useState([]);
   const [payments, setPayments] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
+  const [whatsappNumber, setWhatsappNumber] = useState('085768457271');
   const [selectedRent, setSelectedRent] = useState(null);
 
   useEffect(() => {
@@ -53,6 +68,9 @@ export default function StatusSewaPage({ onOpenChat }) {
   useEffect(() => {
     const unsubSettings = subscribeGeneralSettings((settings) => {
       setPaymentMethods(settings?.paymentMethods || []);
+      if (settings?.whatsappNumber) {
+        setWhatsappNumber(settings.whatsappNumber);
+      }
     });
     return () => unsubSettings();
   }, []);
@@ -169,14 +187,26 @@ export default function StatusSewaPage({ onOpenChat }) {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenChat}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition-colors shrink-0 cursor-pointer"
-          >
-            <Headphones className="w-4 h-4" />
-            <span>Hubungi Pengelola Ibu Tuti</span>
-          </button>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={openChat}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition-colors cursor-pointer"
+            >
+              <Headphones className="w-4 h-4" />
+              <span>Hubungi Pengelola Ibu Tuti</span>
+            </button>
+
+            <a
+              href={formatWaLink(whatsappNumber)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 text-xs font-semibold text-emerald-700 transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>Via WhatsApp</span>
+            </a>
+          </div>
         </div>
       </div>
 
