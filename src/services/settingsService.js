@@ -4,6 +4,9 @@ import {
   updateDoc,
   onSnapshot,
   serverTimestamp,
+  collection,
+  getDocs,
+  writeBatch,
 } from "firebase/firestore";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { auth, db } from "../config/firebase";
@@ -82,4 +85,29 @@ export const updateAdminProfile = async (uid, profileData) => {
 export const sendAdminPasswordReset = async (email) => {
   if (!email) throw new Error("Email akun tidak ditemukan.");
   await sendPasswordResetEmail(auth, email);
+};
+
+// Reset seluruh data transaksi & kontrak sewa (aman: tidak menghapus Users, rooms, atau settings)
+export const resetTransactionData = async () => {
+  const batch = writeBatch(db);
+
+  // 1. Hapus semua dokumen di koleksi payments
+  const paymentsSnap = await getDocs(collection(db, "payments"));
+  paymentsSnap.forEach((docSnap) => {
+    batch.delete(docSnap.ref);
+  });
+
+  // 2. Hapus semua dokumen di koleksi rents
+  const rentsSnap = await getDocs(collection(db, "rents"));
+  rentsSnap.forEach((docSnap) => {
+    batch.delete(docSnap.ref);
+  });
+
+  // 3. Kembalikan status semua kamar menjadi tersedia
+  const roomsSnap = await getDocs(collection(db, "rooms"));
+  roomsSnap.forEach((docSnap) => {
+    batch.update(docSnap.ref, { status: "available" });
+  });
+
+  await batch.commit();
 };

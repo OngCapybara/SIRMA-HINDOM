@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { subscribeGeneralSettings } from '../../services/settingsService';
 import AdminSettingsForm from '../../components/admin/AdminSettingsForm';
+import DangerZoneResetCard from '../../components/admin/DangerZoneResetCard';
 
 export default function AdminSettingsPage() {
   const { adminProfile } = useOutletContext() || {};
@@ -33,6 +34,8 @@ export default function AdminSettingsPage() {
         adminProfile={adminProfile}
         initialSettings={settings}
       />
+      
+      <DangerZoneResetCard />
     </div>
   );
 }
